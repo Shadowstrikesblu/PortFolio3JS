@@ -159,6 +159,7 @@ export function createFirstPersonController(camera, domElement, options = {}) {
     requestPointerLock,
     handlePointerLockChange,
     update,
+    rig,
     attachToCamera(object3d) {
       camera.add(object3d)
     },

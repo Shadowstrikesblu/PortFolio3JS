@@ -2,22 +2,24 @@ import { createScene } from '../scene/createScene.js'
 import { createCamera } from '../scene/createCamera.js'
 import { createRenderer } from '../scene/createRenderer.js'
 import { createEnvironment } from '../scene/createEnvironment.js'
-import { createFirstPersonController } from '../controls/createFirstPersonController.js'
 import { createPortfolioHud } from '../ui/createPortfolioHud.js'
+import { createPortfolioHotspots } from '../scene/createPortfolioHotspots.js'
+import { createPortfolioSections } from '../ui/createPortfolioSections.js'
+import { createPlanetSelector } from '../ui/createPlanetSelector.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import * as THREE from 'three'
 
 export function createPortfolioApp(container) {
   const scene = createScene()
   const camera = createCamera()
   const renderer = createRenderer(container)
   const hud = createPortfolioHud(container)
+  const sections = createPortfolioSections(container)
   const environment = createEnvironment(scene)
-  const controller = createFirstPersonController(camera, renderer.domElement, {
-    scene,
-    spawnPosition: { x: 0, y: 2, z: 0 },
-    initialYaw: 0,
-    canMoveTo: (position, radius) => environment.canMoveTo(position, radius),
-  })
+  const hotspots = createPortfolioHotspots(scene)
+
+  // Store camera globally for planet selector animation
+  window.currentCamera = camera
 
   const cockpitLoader = new GLTFLoader()
   const loadCockpit = (path, fallbackPath) => {
@@ -37,7 +39,7 @@ export function createPortfolioApp(container) {
           child.receiveShadow = false
         })
 
-        controller.attachToCamera(cockpit)
+        camera.add(cockpit)
       },
       undefined,
       () => {
@@ -50,11 +52,22 @@ export function createPortfolioApp(container) {
 
   loadCockpit('/assets/spacefighter_cockpit_wasp_interdictor.glb', '/assets/spacefighter_cockpit_wasp_interdictor (1).glb')
 
-  document.addEventListener('keydown', controller.handleKeyDown)
-  document.addEventListener('keyup', controller.handleKeyUp)
-  document.addEventListener('pointermove', controller.handlePointerMove)
-  document.addEventListener('pointerlockchange', controller.handlePointerLockChange)
-  renderer.domElement.addEventListener('click', controller.requestPointerLock)
+  const planetSelector = createPlanetSelector(container, hotspots, sections)
+  // Wire HUD contact buttons to open the contact section
+  hud.navbar.querySelector('[data-action="open-contact"]')?.addEventListener('click', () => {
+    sections.contact.open()
+  })
+  hud.navbar.querySelector('[data-action="open-dashboard"]')?.addEventListener('click', () => {
+    sections.dashboard.open()
+  })
+  hud.hero.querySelectorAll('[data-action="open-contact"]')?.forEach((btn) => btn.addEventListener('click', () => sections.contact.open()))
+
+  // Handle Escape to close sections
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      Object.values(sections).forEach((s) => s.close())
+    }
+  })
 
   let lastFrameTime = performance.now()
 
@@ -63,8 +76,8 @@ export function createPortfolioApp(container) {
     const delta = Math.min((now - lastFrameTime) / 1000, 0.05)
     lastFrameTime = now
 
-    controller.update(delta)
     environment.update(now)
+    hotspots.update(camera.position)
 
     renderer.render(scene, camera)
     window.requestAnimationFrame(animate)
