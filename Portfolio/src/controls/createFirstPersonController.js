@@ -28,78 +28,76 @@ export function createFirstPersonController(camera, domElement, options = {}) {
   let pitch = 0
   const sceneActive = true
   const velocity = new THREE.Vector3()
-  let lastPointerX = null
-  let lastPointerY = null
+  let isPointerLocked = false
 
   rig.rotation.y = yaw
 
-  const handleKeyDown = (event) => {
-    switch (event.code) {
-      case 'KeyZ':
-      case 'ArrowUp':
-        keyState.forward = true
+  const setMovementState = (event, isPressed) => {
+    const key = event.key?.toLowerCase()
+
+    switch (key) {
+      case 'z':
+        keyState.forward = isPressed
         break
-      case 'KeyS':
-      case 'ArrowDown':
-        keyState.backward = true
+      case 's':
+        keyState.backward = isPressed
         break
-      case 'KeyQ':
-      case 'ArrowLeft':
-        keyState.left = true
+      case 'q':
+        keyState.left = isPressed
         break
-      case 'KeyD':
-      case 'ArrowRight':
-        keyState.right = true
+      case 'd':
+        keyState.right = isPressed
         break
+      default:
+        switch (event.code) {
+          case 'ArrowUp':
+            keyState.forward = isPressed
+            break
+          case 'ArrowDown':
+            keyState.backward = isPressed
+            break
+          case 'ArrowLeft':
+            keyState.left = isPressed
+            break
+          case 'ArrowRight':
+            keyState.right = isPressed
+            break
+        }
     }
+  }
+
+  const handleKeyDown = (event) => {
+    setMovementState(event, true)
   }
 
   const handleKeyUp = (event) => {
-    switch (event.code) {
-      case 'KeyZ':
-      case 'ArrowUp':
-        keyState.forward = false
-        break
-      case 'KeyS':
-      case 'ArrowDown':
-        keyState.backward = false
-        break
-      case 'KeyQ':
-      case 'ArrowLeft':
-        keyState.left = false
-        break
-      case 'KeyD':
-      case 'ArrowRight':
-        keyState.right = false
-        break
-    }
+    setMovementState(event, false)
   }
 
   const handlePointerMove = (event) => {
-    if (!sceneActive) {
+    if (!sceneActive || !isPointerLocked) {
       return
     }
 
-    let deltaX = event.movementX ?? 0
-    let deltaY = event.movementY ?? 0
-
-    if (deltaX === 0 && deltaY === 0) {
-      if (lastPointerX !== null && lastPointerY !== null) {
-        deltaX = event.clientX - lastPointerX
-        deltaY = event.clientY - lastPointerY
-      }
-      lastPointerX = event.clientX
-      lastPointerY = event.clientY
-    } else {
-      lastPointerX = event.clientX
-      lastPointerY = event.clientY
-    }
+    const deltaX = event.movementX ?? 0
+    const deltaY = event.movementY ?? 0
 
     yaw -= deltaX * lookSpeed
     pitch = THREE.MathUtils.clamp(pitch - deltaY * lookSpeed, -maxPitch, maxPitch)
 
     rig.rotation.y = yaw
     camera.rotation.x = pitch
+  }
+
+  const requestPointerLock = () => {
+    if (document.pointerLockElement !== domElement) {
+      domElement.requestPointerLock?.()
+    }
+  }
+
+  const handlePointerLockChange = () => {
+    isPointerLocked = document.pointerLockElement === domElement
+    domElement.style.cursor = isPointerLocked ? 'none' : ''
   }
 
   const update = (delta) => {
@@ -158,6 +156,8 @@ export function createFirstPersonController(camera, domElement, options = {}) {
     handleKeyDown,
     handleKeyUp,
     handlePointerMove,
+    requestPointerLock,
+    handlePointerLockChange,
     update,
     attachToCamera(object3d) {
       camera.add(object3d)

@@ -53,6 +53,8 @@ export function createPortfolioApp(container) {
   document.addEventListener('keydown', controller.handleKeyDown)
   document.addEventListener('keyup', controller.handleKeyUp)
   document.addEventListener('pointermove', controller.handlePointerMove)
+  document.addEventListener('pointerlockchange', controller.handlePointerLockChange)
+  renderer.domElement.addEventListener('click', controller.requestPointerLock)
 
   let lastFrameTime = performance.now()
 
